@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://dmdvv6wguqcej"]
+
+[ext_resource type="Texture2D" uid="uid://sotoxhqrwvmt" path="res://sprites/wall_corner.png" id="1_aelfm"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_e6k2a"]
+size = Vector2(128, 128)
+
+[node name="WallBlock" type="StaticBody2D" unique_id=1852237797]
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=2041788169]
+scale = Vector2(2, 2)
+texture = ExtResource("1_aelfm")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=500631056]
+shape = SubResource("RectangleShape2D_e6k2a")
