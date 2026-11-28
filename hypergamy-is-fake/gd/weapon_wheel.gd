@@ -1,6 +1,5 @@
 extends Control
 
-# Перетащи своего Игрока сюда прямо из дерева сцены через Инспектор!
 @export var player_node: CharacterBody2D
 
 @onready var items: Array[TextureRect] = [
@@ -20,6 +19,7 @@ var normal_scale: Vector2 = Vector2(1.0, 1.0)
 var selected_scale: Vector2 = Vector2(1.25, 1.25)
 
 func _ready() -> void:
+	_resolve_player_node()
 	for item in items:
 		if item != null:
 			item.self_modulate = normal_color
@@ -27,7 +27,25 @@ func _ready() -> void:
 			item.pivot_offset = item.size / 2
 	reset_all_items()
 
-# Используем _input, чтобы гарантированно ловить нажатия цифр
+func _resolve_player_node() -> CharacterBody2D:
+	if player_node != null and is_instance_valid(player_node):
+		return player_node
+
+	var players := get_tree().get_nodes_in_group("player")
+	for p in players:
+		if p is CharacterBody2D and is_instance_valid(p):
+			player_node = p as CharacterBody2D
+			return player_node
+
+	var root := get_tree().current_scene
+	if root != null:
+		var found := root.find_child("Player", true, false)
+		if found is CharacterBody2D and is_instance_valid(found):
+			player_node = found as CharacterBody2D
+			return player_node
+
+	return null
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -80,7 +98,8 @@ func reset_all_items() -> void:
 			tween.tween_property(item, "scale", normal_scale, 0.15)
 
 func notify_player(slot: int) -> void:
-	if player_node != null and player_node.has_method("equip_weapon"):
-		player_node.equip_weapon(slot)
+	var target := _resolve_player_node()
+	if target != null and is_instance_valid(target):
+		target.equip_weapon(slot)
 	else:
 		print("ОШИБКА: К интерфейсу не привязан узел Player в Инспекторе!")

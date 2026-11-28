@@ -1,0 +1,55 @@
+[gd_scene format=3 uid="uid://dsrftm0yw3rvv"]
+
+[ext_resource type="Script" uid="uid://dduin2dfkiaie" path="res://gd/player.gd" id="1_kxgp5"]
+[ext_resource type="Texture2D" uid="uid://bwrm33def6vbx" path="res://sprites/hammer.png" id="2_4cuqv"]
+[ext_resource type="Texture2D" uid="uid://bmcsmnw852wg1" path="res://sprites/watergun.png" id="3_k4em6"]
+[ext_resource type="Texture2D" uid="uid://c31ui4u86ix5q" path="res://sprites/shotgun.png" id="4_2pyb8"]
+[ext_resource type="Texture2D" uid="uid://dfgjgrka8vo8" path="res://sprites/hypergamy.jpg" id="5_04li6"]
+[ext_resource type="Texture2D" uid="uid://bdhqs068t3sfw" path="res://sprites/player_body.png" id="6_ki7pf"]
+[ext_resource type="Texture2D" uid="uid://bb2yrdbdunbpe" path="res://sprites/player(adam).png" id="7_lc1a5"]
+[ext_resource type="Script" uid="uid://l6fq30r37yon" path="res://gd/camera_2d.gd" id="8_svjgs"]
+[ext_resource type="AudioStream" uid="uid://c5b6pcrfl7von" path="res://sounds/floraphonic-metal-whoosh-hit-10-202176.mp3" id="9_k4em6"]
+[ext_resource type="AudioStream" uid="uid://dj6i384xe64f0" path="res://sounds/re-zero-return-by-death_aevTUGH.mp3" id="10_2pyb8"]
+
+[sub_resource type="CapsuleShape2D" id="CapsuleShape2D_cbp6q"]
+radius = 53.0
+height = 250.0
+
+[node name="Player" type="CharacterBody2D" unique_id=1275611609]
+script = ExtResource("1_kxgp5")
+weapon_textures = Array[Texture2D]([ExtResource("2_4cuqv"), ExtResource("3_k4em6"), ExtResource("4_2pyb8"), ExtResource("5_04li6")])
+
+[node name="T-shirt" type="Sprite2D" parent="." unique_id=942863262]
+position = Vector2(10, 69)
+scale = Vector2(1, 0.859375)
+texture = ExtResource("6_ki7pf")
+
+[node name="Face" type="Sprite2D" parent="." unique_id=309881179]
+position = Vector2(-7, -22.999998)
+scale = Vector2(0.31847137, 0.31847137)
+texture = ExtResource("7_lc1a5")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=83789890]
+position = Vector2(2, 16)
+shape = SubResource("CapsuleShape2D_cbp6q")
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1609199414]
+zoom = Vector2(0.35, 0.35)
+script = ExtResource("8_svjgs")
+
+[node name="HeldItemSprite" type="Sprite2D" parent="." unique_id=143630944]
+position = Vector2(53.999996, 54.000015)
+scale = Vector2(0.22296014, 0.22296014)
+texture = ExtResource("2_4cuqv")
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=320139379]
+stream = ExtResource("9_k4em6")
+volume_db = -35.785
+
+[node name="ShotgunShotPlayer" type="AudioStreamPlayer" parent="." unique_id=1331563936]
+
+[node name="RingingPlayer" type="AudioStreamPlayer" parent="." unique_id=2090683453]
+
+[node name="AlbumMemePlayer" type="AudioStreamPlayer" parent="." unique_id=522762628]
+stream = ExtResource("10_2pyb8")
+volume_db = 1.975

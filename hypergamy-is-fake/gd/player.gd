@@ -19,8 +19,11 @@ var beauty: float = 0.0
 var max_beauty: float = 100.0
 var beauty_decay_timer: float = 0.0       # Таймер потери 1 очка каждые 7.5 секунд
 
-@export var beauty_ui: TextureRect          # ТекстурРайст для картинок рангов
+@export var beauty_ui: TextureRect          # TextureRect для картинок рангов в UI
+@export var beauty_player_scenes: Array[PackedScene] = [] # Сцены игрока по ступеням [0..24, 25..49, 50..74, 75..100]
+@export var skin_stage_index: int = 0       # Текущая ступень сцены игрока (0..3)
 var beauty_stages: Array[Texture2D] = []    # Массив картинок рангов
+var _is_morphing_skin: bool = false
 
 # Переменные для удара молотком
 var is_hitting_self: bool = false
@@ -88,8 +91,8 @@ var _last_cursor_sig: String = ""
 @export var camera_shake_strength: float = 100       # Заметная тряска экрана (в пикселях)
 @export var camera_shake_duration: float = 0.18      # Длительность тряски
 
-@onready var shotgun_shot_player: AudioStreamPlayer = $ShotgunShotPlayer
-@onready var ringing_player: AudioStreamPlayer = $RingingPlayer
+@onready var shotgun_shot_player: AudioStreamPlayer = get_node_or_null("ShotgunShotPlayer")
+@onready var ringing_player: AudioStreamPlayer = get_node_or_null("RingingPlayer")
 
 var _active_ringings: Array[Dictionary] = []
 var _shake_timer: float = 0.0
@@ -124,7 +127,7 @@ var _last_shown_countdown: int = -1
 @export var album_status_label: Label
 
 @export var hit_sound: AudioStream          # Файл звука удара
-@onready var audio_stream_player: AudioStreamPlayer = $AudioStreamPlayer
+@onready var audio_stream_player: AudioStreamPlayer = get_node_or_null("AudioStreamPlayer")
 
 var is_dashing: bool = false
 var dash_time_left: float = 0.0
@@ -132,7 +135,7 @@ var cooldown_time_left: float = 0.0
 var dash_direction: Vector2 = Vector2.DOWN
 
 # --- СИСТЕМА ОРУЖИЯ В РУКАХ ---
-@onready var held_item_sprite: Sprite2D = $HeldItemSprite
+@onready var held_item_sprite: Sprite2D = get_node_or_null("HeldItemSprite")
 @export var weapon_textures: Array[Texture2D] = []
 
 var current_weapon_slot: int = -1
@@ -171,20 +174,23 @@ var weapon_flip_h: Array[bool] = [
 
 
 func _ready() -> void:
+	if global_position != Vector2.ZERO:
+		global_position = global_position
 	randomize()
-	water_liters = max_water_liters
+	if not is_in_group("player"):
+		add_to_group("player")
+
 	water_hold_drain_timer = 0.0
-	shotgun_ammo_in_mag = 0
-	reserve_shotgun_ammo = 0
 	shotgun_reload_timer = 0.0
 	is_reloading_shotgun = false
 	_reload_anim_offset = Vector2.ZERO
 	_reload_anim_rot_deg = 0.0
-	album_cooldown_left = 0.0
 
-	var img = Image.load_from_file("res://sprites/cursor_game.png")
-	img.resize(48, 48, Image.INTERPOLATE_BILINEAR)
-	_default_cursor_texture = ImageTexture.create_from_image(img)
+	if ResourceLoader.exists("res://sprites/cursor_game.png"):
+		var img := Image.load_from_file("res://sprites/cursor_game.png")
+		if img != null and not img.is_empty():
+			img.resize(48, 48, Image.INTERPOLATE_BILINEAR)
+			_default_cursor_texture = ImageTexture.create_from_image(img)
 	_apply_cursor_for_slot(current_weapon_slot, true)
 
 	cortisol_stages = [
@@ -220,6 +226,7 @@ func _ready() -> void:
 			_flash_start_modulate = Color(1.35, 1.35, 1.35, 0.9)
 		album_flash_ui.visible = false
 	
+	skin_stage_index = clampi(int(beauty / 25), 0, 3)
 	update_cortisol_display()
 	update_beauty_display()
 	update_weapon_hud_visibility()
@@ -228,7 +235,11 @@ func _ready() -> void:
 	update_album_hud()
 	
 	if held_item_sprite != null:
-		held_item_sprite.visible = false
+		if current_weapon_slot >= 0 and current_weapon_slot < weapon_textures.size() and weapon_textures[current_weapon_slot] != null:
+			held_item_sprite.texture = weapon_textures[current_weapon_slot]
+			held_item_sprite.visible = true
+		else:
+			held_item_sprite.visible = false
 
 func _build_shotgun_cursor() -> Texture2D:
 	if shotgun_cursor_texture == null:
@@ -271,7 +282,9 @@ func _apply_cursor_for_slot(slot_index: int, force: bool = false) -> void:
 		Input.set_custom_mouse_cursor(_default_cursor_texture, Input.CURSOR_ARROW, _default_cursor_hotspot)
 
 func _physics_process(delta: float) -> void:
-	# Обновляем курсор при подгонке параметров в Инспекторе во время игры
+	if _is_morphing_skin:
+		return
+
 	_apply_cursor_for_slot(current_weapon_slot, false)
 
 	# 1. Убывание кортизола (1 ед. за 60 секунд)
@@ -289,12 +302,14 @@ func _physics_process(delta: float) -> void:
 			beauty_decay_timer = 0.0
 			beauty = max(0.0, beauty - 1.0)
 			update_beauty_display()
+			if _is_morphing_skin:
+				return
 
-	# 3. Кулдаун удара молотком (уменьшается каждый кадр)
+	# 3. Кулдаун удара молотком
 	if hit_cooldown_timer > 0:
 		hit_cooldown_timer -= delta
 
-	# 3.1. Кулдаун водяного пистолета, стрельба при зажатии ЛКМ и трата 1 литра раз в 5 секунд зажатия
+	# 3.1. Водяной пистолет
 	if water_cooldown_timer > 0:
 		water_cooldown_timer -= delta
 
@@ -316,7 +331,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		water_hold_drain_timer = 0.0
 
-	# 3.2. Кулдаун и таймер зарядки 1 патрона дробовика
+	# 3.2. Дробовик
 	if shotgun_cooldown_timer > 0:
 		shotgun_cooldown_timer -= delta
 
@@ -343,7 +358,7 @@ func _physics_process(delta: float) -> void:
 				album_flash_ui.visible = false
 				is_album_active = false
 
-	# 3.3.2. Ограничение длины звука после старта, если задано album_meme_sound_duration > 0
+	# 3.3.2. Ограничение длины звука после старта
 	if _meme_sound_timer > 0.0:
 		_meme_sound_timer = max(0.0, _meme_sound_timer - delta)
 		if album_meme_player != null and album_meme_player.playing:
@@ -357,7 +372,7 @@ func _physics_process(delta: float) -> void:
 			if album_meme_player != null:
 				album_meme_player.volume_db = album_meme_sound_volume_db
 
-	# 3.4. Обратный отсчёт альбома с 12 секунд (12, 11, 10 ... 2, 1 -> Ready for larp)
+	# 3.4. Обратный отсчёт альбома
 	if album_cooldown_left > 0.0:
 		album_cooldown_left = max(0.0, album_cooldown_left - delta)
 		var shown_num := int(ceil(album_cooldown_left))
@@ -401,8 +416,10 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 
-# Обработка одиночного клика ЛКМ для молотка/дробовика/альбома и клавиши R для перезарядки
 func _input(event: InputEvent) -> void:
+	if _is_morphing_skin:
+		return
+
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_R:
 			reload_shotgun()
@@ -441,7 +458,6 @@ func _on_album_range_finished(triggered_any_npc: bool) -> void:
 	_on_album_effect_applied(triggered_any_npc)
 	_show_random_album_meme()
 
-# Заготовка на будущее: реакция игрока/игры после завершения показа зоны альбома
 func _on_album_effect_applied(triggered_any_npc: bool) -> void:
 	print("Зона альбома отработала. Задет NPC: ", triggered_any_npc)
 
@@ -483,7 +499,6 @@ func _show_random_album_meme() -> void:
 		is_album_active = false
 
 func collect_shotgun_ammo(amount: int = 1) -> bool:
-	# У себя можно хранить до max_reserve_shotgun_ammo (2 патрона) независимо от патронов в самом дробовике
 	if reserve_shotgun_ammo >= max_reserve_shotgun_ammo:
 		print("Лимит патронов у себя уже достигнут (", max_reserve_shotgun_ammo, ")")
 		return false
@@ -504,7 +519,6 @@ func reload_shotgun() -> void:
 		print("Нет патронов у себя для зарядки!")
 		return
 	
-	# Заряжаем строго 1 патрон за нажатие R + запускаем быструю анимацию картинки
 	reserve_shotgun_ammo -= 1
 	shotgun_ammo_in_mag += 1
 	update_shotgun_hud()
@@ -536,7 +550,6 @@ func _play_single_shell_reload_anim(duration: float) -> void:
 	_current_reload_tween.tween_property(self, "_reload_anim_rot_deg", 0.0, half_t).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 
 func _on_shotgun_single_shell_reloaded() -> void:
-	# Заготовка под дополнительные эффекты при завершении зарядки 1 патрона
 	pass
 
 func shoot_shotgun() -> void:
@@ -572,16 +585,12 @@ func shoot_shotgun() -> void:
 		blast_instance.setup(start_pos, mouse_pos, self, shotgun_muzzle_offset)
 
 func _play_shotgun_effects() -> void:
-	# 1. Приглушённый краткий звук выстрела
 	if shotgun_shot_player != null and shotgun_shot_sound != null:
 		shotgun_shot_player.stream = shotgun_shot_sound
 		shotgun_shot_player.volume_db = shotgun_shot_volume_db
 		shotgun_shot_player.play()
 
-	# 2. Тряска камеры после выстрела (без блокировки мотки камеры)
 	_trigger_tiny_camera_shake()
-
-	# 3. Звон в ушах на 5-6 сек с наложением при повторных выстрелах
 	_spawn_overlapping_ringing()
 
 func _trigger_tiny_camera_shake() -> void:
@@ -608,7 +617,6 @@ func _spawn_overlapping_ringing() -> void:
 		"time_left": ringing_duration
 	})
 
-# Заготовка на будущее: реакция игрока/игры при попадании дробовика по NPC
 func _on_shotgun_hit_npc(npc_node: Node, _hit_pos: Vector2) -> void:
 	print("Игрок попал из дробовика по NPC: ", npc_node.name)
 
@@ -632,56 +640,50 @@ func shoot_water_pistol() -> void:
 	var mouse_pos: Vector2 = get_global_mouse_position()
 	var stream_instance = water_stream_scene.instantiate()
 	
-	# Спавним струю в родительском узле (например, в World), а внутри самой струи обновляем её координаты вместе с игроком
 	var parent_node = get_parent() if get_parent() != null else get_tree().current_scene
 	parent_node.add_child(stream_instance)
 	
 	if stream_instance.has_method("setup"):
 		stream_instance.setup(start_pos, mouse_pos, self, water_muzzle_offset)
 
-# Заготовка на будущее: реакция игрока/игры при попадании воды по NPC
 func _on_water_hit_npc(npc_node: Node, _hit_pos: Vector2) -> void:
-	# Сюда можно будет добавить эффекты для игрока (например, изменение кортизола/красоты или счётчик)
 	print("Игрок попал из водяного пистолета по NPC: ", npc_node.name)
 
 func start_self_hit() -> void:
+	if held_item_sprite == null:
+		return
 	is_hitting_self = true
-	hit_cooldown_timer = 1.5  # Твое значение кулдауна
+	hit_cooldown_timer = 1.5
 	print("Игрок бьет себя молотком по лицу!")
 	
-	# Звук удара комфортной громкости (0.4)
 	if audio_stream_player != null:
 		if hit_sound != null:
 			audio_stream_player.stream = hit_sound
 		audio_stream_player.volume_db = linear_to_db(0.14)
 		audio_stream_player.play()
 	
-	# Анимация через Tween: плавно выпрямляем молоток в 0 градусов и возвращаем назад
-	var offset = weapon_offsets[0]
 	var base_rot = weapon_base_rotations[0]
 	
 	current_hit_tween = create_tween()
 	current_hit_tween.set_parallel(false)
-	
-	# 1. Плавное движение в ровную позицию (0 градусов) — 0.25 сек
 	current_hit_tween.tween_property(held_item_sprite, "rotation", deg_to_rad(0.0), 0.25)
 	
-	# Добавляем очко красоты в момент удара
 	beauty = min(max_beauty, beauty + 1.0)
 	update_beauty_display()
+	if _is_morphing_skin:
+		return
 	print("Красота повышена: ", beauty)
 	
-	# 2. Плавный возврат в изначальную наклоненную точку (base_rot) — 0.35 сек
 	current_hit_tween.tween_property(held_item_sprite, "rotation", deg_to_rad(base_rot), 0.35)
 	
-	# Снимаем блокировку по окончании анимации (0.25 + 0.35 = 0.6 сек)
 	await get_tree().create_timer(0.6).timeout
-	if current_weapon_slot == 0:
+	if is_inside_tree() and not _is_morphing_skin and current_weapon_slot == 0:
 		is_hitting_self = false
 
-# Поведение оружия каждый кадр
 func _process(delta: float) -> void:
-	# Тряска камеры поверх текущего offset (не мешает мотке камеры в разные стороны)
+	if _is_morphing_skin:
+		return
+
 	if _active_camera != null and is_instance_valid(_active_camera):
 		_active_camera.offset -= _last_shake_jitter
 		_last_shake_jitter = Vector2.ZERO
@@ -697,7 +699,6 @@ func _process(delta: float) -> void:
 			)
 			_active_camera.offset += _last_shake_jitter
 
-	# Постепенное уменьшение каждого активного звона в ушах
 	for i in range(_active_ringings.size() - 1, -1, -1):
 		var entry: Dictionary = _active_ringings[i]
 		var time_left: float = max(0.0, float(entry["time_left"]) - delta)
@@ -715,7 +716,6 @@ func _process(delta: float) -> void:
 			_active_ringings.remove_at(i)
 
 	if held_item_sprite != null and held_item_sprite.visible and current_weapon_slot != -1:
-		# --- ОТДЕЛЬНАЯ АНИМАЦИЯ ПЕРЕЗАРЯДКИ ОДНОГО ПАТРОНА ДРОБОВИКА ---
 		if is_reloading_shotgun and shotgun_reload_texture != null:
 			held_item_sprite.texture = shotgun_reload_texture
 			held_item_sprite.scale = shotgun_reload_scale
@@ -728,15 +728,12 @@ func _process(delta: float) -> void:
 		held_item_sprite.scale = weapon_scales[current_weapon_slot]
 		var offset = weapon_offsets[current_weapon_slot]
 		
-		# --- СЛОТ 0: МОЛОТОК ---
 		if current_weapon_slot == 0:
 			if not is_hitting_self:
 				held_item_sprite.position = offset
 				held_item_sprite.rotation = deg_to_rad(weapon_base_rotations[0])
 				held_item_sprite.flip_v = false
 				held_item_sprite.flip_h = weapon_flip_h[0]
-			
-		# --- СЛОТЫ 1, 2, 3: ОРУЖИЕ (Смотрят на мышку) ---
 		else:
 			var mouse_pos = get_global_mouse_position()
 			var dir = (mouse_pos - global_position).normalized()
@@ -757,7 +754,6 @@ func _process(delta: float) -> void:
 			held_item_sprite.rotation = target_angle
 			held_item_sprite.flip_h = weapon_flip_h[current_weapon_slot]
 
-# --- ОБНОВЛЕНИЕ HUD ПО ТЕКУЩЕМУ СЛОТУ ---
 func update_weapon_hud_visibility() -> void:
 	if water_hud != null:
 		water_hud.visible = (current_weapon_slot == 1)
@@ -785,7 +781,6 @@ func update_album_hud() -> void:
 		else:
 			album_status_label.text = "Ready for larp"
 
-# Обновление UI кортизола
 func update_cortisol_display() -> void:
 	if cortisol_ui != null:
 		var stage_index = int(cortisol / 20)
@@ -797,7 +792,6 @@ func update_cortisol_display() -> void:
 	if cortisol_label != null:
 		cortisol_label.text = str(int(cortisol))
 
-# Обновление UI красоты
 func update_beauty_display() -> void:
 	var stage_index = int(beauty / 25)
 	stage_index = clamp(stage_index, 0, 3)
@@ -809,15 +803,150 @@ func update_beauty_display() -> void:
 	var rank_names = ["Sub3", "LTN", "Chad", "True Adam"]
 	print("Красота: ", beauty, " | Ранг: ", rank_names[stage_index])
 
-# --- ФУНКЦИИ УПРАВЛЕНИЯ ОРУЖИЕМ В РУКАХ ---
+	if stage_index != skin_stage_index and not _is_morphing_skin:
+		_switch_player_scene_to_stage(stage_index)
+
+func _switch_player_scene_to_stage(target_stage: int) -> void:
+	if target_stage < 0 or target_stage >= beauty_player_scenes.size():
+		return
+	var next_scene: PackedScene = beauty_player_scenes[target_stage]
+	if next_scene == null:
+		return
+
+	var parent_node := get_parent()
+	if parent_node == null:
+		return
+
+	_is_morphing_skin = true
+	var saved_global_pos: Vector2 = global_position
+	var saved_velocity: Vector2 = velocity
+	var saved_scale: Vector2 = scale
+
+	if current_hit_tween != null and current_hit_tween.is_valid():
+		current_hit_tween.kill()
+	if _current_reload_tween != null and _current_reload_tween.is_valid():
+		_current_reload_tween.kill()
+
+	var next_player := next_scene.instantiate() as CharacterBody2D
+	if next_player == null:
+		_is_morphing_skin = false
+		return
+
+	next_player.name = name
+	next_player.skin_stage_index = target_stage
+	next_player.scale = saved_scale
+	next_player.global_position = saved_global_pos
+	next_player.velocity = saved_velocity
+
+	# Переносим настройки движения и характеристик
+	next_player.speed = speed
+	next_player.dash_speed = dash_speed
+	next_player.dash_duration = dash_duration
+	next_player.dash_cooldown = dash_cooldown
+
+	next_player.cortisol = cortisol
+	next_player.decay_timer = decay_timer
+	next_player.beauty = beauty
+	next_player.beauty_decay_timer = beauty_decay_timer
+
+	next_player.water_liters = water_liters
+	next_player.max_water_liters = max_water_liters
+	next_player.water_fire_cooldown = water_fire_cooldown
+	next_player.water_hold_drain_interval = water_hold_drain_interval
+	next_player.water_muzzle_offset = water_muzzle_offset
+
+	next_player.shotgun_ammo_in_mag = shotgun_ammo_in_mag
+	next_player.reserve_shotgun_ammo = reserve_shotgun_ammo
+	next_player.max_shotgun_ammo = max_shotgun_ammo
+	next_player.max_reserve_shotgun_ammo = max_reserve_shotgun_ammo
+	next_player.shotgun_fire_cooldown = shotgun_fire_cooldown
+	next_player.shotgun_reload_duration = shotgun_reload_duration
+	next_player.shotgun_muzzle_offset = shotgun_muzzle_offset
+
+	next_player.current_weapon_slot = current_weapon_slot
+	next_player.album_cooldown_left = album_cooldown_left
+	next_player.album_cooldown_duration = album_cooldown_duration
+	next_player.album_range_duration = album_range_duration
+	next_player.album_flash_duration = album_flash_duration
+
+	# Переносим ссылки на UI, звуки и сцены
+	next_player.cortisol_ui = cortisol_ui
+	next_player.cortisol_label = cortisol_label
+	next_player.beauty_ui = beauty_ui
+	next_player.beauty_player_scenes = beauty_player_scenes
+	next_player.water_stream_scene = water_stream_scene
+	next_player.water_hud = water_hud
+	next_player.water_amount_label = water_amount_label
+	next_player.shotgun_blast_scene = shotgun_blast_scene
+	next_player.shotgun_hud = shotgun_hud
+	next_player.shotgun_ammo_label = shotgun_ammo_label
+	next_player.shotgun_reserve_label = shotgun_reserve_label
+	next_player.shotgun_shot_sound = shotgun_shot_sound
+	next_player.shotgun_shot_volume_db = shotgun_shot_volume_db
+	next_player.ringing_sound = ringing_sound
+	next_player.ringing_duration = ringing_duration
+	next_player.ringing_start_db = ringing_start_db
+	next_player.ringing_min_db = ringing_min_db
+	next_player.camera_shake_strength = camera_shake_strength
+	next_player.camera_shake_duration = camera_shake_duration
+	next_player.album_range_scene = album_range_scene
+	next_player.album_flash_ui = album_flash_ui
+	next_player.album_hud = album_hud
+	next_player.album_status_label = album_status_label
+	next_player.album_meme_sound = album_meme_sound
+	next_player.album_meme_sound_volume_db = album_meme_sound_volume_db
+	next_player.album_meme_sound_start_at = album_meme_sound_start_at
+	next_player.album_meme_sound_duration = album_meme_sound_duration
+	next_player.hit_sound = hit_sound
+	next_player.weapon_textures = weapon_textures
+	next_player.shotgun_cursor_texture = shotgun_cursor_texture
+	next_player.shotgun_cursor_size = shotgun_cursor_size
+	next_player.shotgun_cursor_hotspot = shotgun_cursor_hotspot
+	next_player.shotgun_reload_texture = shotgun_reload_texture
+	next_player.shotgun_reload_scale = shotgun_reload_scale
+	next_player.shotgun_reload_offset = shotgun_reload_offset
+	next_player.shotgun_reload_rotation = shotgun_reload_rotation
+	next_player.shotgun_reload_flip_h = shotgun_reload_flip_h
+	next_player.shotgun_reload_kick = shotgun_reload_kick
+
+	# Переносим звуковые плееры, которые сейчас играют, на родительский узел, чтобы не обрывались
+	var audio_names := ["AudioStreamPlayer", "ShotgunShotPlayer", "RingingPlayer", "AlbumMemePlayer"]
+	for child in get_children():
+		if child is Camera2D:
+			remove_child(child)
+			next_player.add_child(child)
+			child.make_current()
+		elif child is AudioStreamPlayer and (child.playing or child.name in audio_names):
+			if child.playing:
+				remove_child(child)
+				parent_node.add_child(child)
+				child.finished.connect(child.queue_free, CONNECT_ONE_SHOT)
+
+	for entry in _active_ringings:
+		var p: AudioStreamPlayer = entry.get("player")
+		if p != null and is_instance_valid(p) and p.playing:
+			remove_child(p)
+			parent_node.add_child(p)
+			p.finished.connect(p.queue_free, CONNECT_ONE_SHOT)
+	_active_ringings.clear()
+
+	parent_node.add_child(next_player)
+	next_player.global_position = saved_global_pos
+	if get_index() < parent_node.get_child_count() - 1:
+		parent_node.move_child(next_player, get_index())
+
+	for wheel in get_tree().get_nodes_in_group("weapon_wheel"):
+		if "player_node" in wheel:
+			wheel.player_node = next_player
+
+	queue_free()
+
 func equip_weapon(slot_index: int) -> void:
-	# Если меняем оружие во время удара — прерываем анимацию молотка
 	if is_hitting_self:
 		is_hitting_self = false
 		if current_hit_tween and current_hit_tween.is_valid():
 			current_hit_tween.kill()
 
-	# Если сменили слот во время перезарядки — сбрасываем анимацию перезарядки
 	if is_reloading_shotgun:
 		is_reloading_shotgun = false
 		shotgun_reload_timer = 0.0
@@ -842,9 +971,13 @@ func equip_weapon(slot_index: int) -> void:
 				show_held_weapon(tex)
 
 func show_held_weapon(new_texture: Texture2D) -> void:
+	if held_item_sprite == null:
+		return
 	held_item_sprite.texture = new_texture
 	held_item_sprite.visible = true
 	held_item_sprite.self_modulate = Color(1, 1, 1, 1)
 
 func hide_held_weapon() -> void:
+	if held_item_sprite == null:
+		return
 	held_item_sprite.visible = false
