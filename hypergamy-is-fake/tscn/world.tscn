@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" uid="uid://b6hjqllgt4ojw" path="res://tscn/map/wall_straight.tscn" id="3_dqjlh"]
 [ext_resource type="Texture2D" uid="uid://bqfpp06qvas40" path="res://sprites/concrete_white.png" id="5_batcj"]
 [ext_resource type="PackedScene" uid="uid://87bxb7u1qyrj" path="res://tscn/player_ltn.tscn" id="7_1i5m7"]
+[ext_resource type="AudioStream" uid="uid://dh2nvnoab562a" path="res://sounds/swing-directed-at-the-opponent.mp3" id="7_oo6p6"]
 [ext_resource type="PackedScene" uid="uid://7vx0vgcbup1v" path="res://tscn/player_chad.tscn" id="8_l5nai"]
 [ext_resource type="PackedScene" uid="uid://c0gmd4l6hkg1d" path="res://tscn/player.tscn" id="8_yjtkk"]
 [ext_resource type="PackedScene" uid="uid://dsrftm0yw3rvv" path="res://tscn/player_adam.tscn" id="9_batcj"]
@@ -17,11 +18,14 @@
 [ext_resource type="AudioStream" uid="uid://bro4wdql80dyy" path="res://sounds/freesound_community-tinnitus-31244.mp3" id="13_pep2b"]
 [ext_resource type="PackedScene" uid="uid://byd2xvmqbd68p" path="res://tscn/album_range.tscn" id="14_frgua"]
 [ext_resource type="AudioStream" uid="uid://dj6i384xe64f0" path="res://sounds/re-zero-return-by-death_aevTUGH.mp3" id="15_62wcb"]
+[ext_resource type="AudioStream" uid="uid://dryy3te1v0e3w" path="res://sounds/shotgun-movements_zkpxbcv_.mp3" id="15_l5nai"]
 [ext_resource type="AudioStream" uid="uid://c5b6pcrfl7von" path="res://sounds/floraphonic-metal-whoosh-hit-10-202176.mp3" id="16_xqoa2"]
+[ext_resource type="AudioStream" uid="uid://dalv3evkgr6kr" path="res://sounds/toy-shotgun-firing_myx2c5vu.mp3" id="17_a70dv"]
 [ext_resource type="Texture2D" uid="uid://bwrm33def6vbx" path="res://sprites/hammer.png" id="17_p3jnh"]
 [ext_resource type="Texture2D" uid="uid://bmcsmnw852wg1" path="res://sprites/watergun.png" id="18_nu2sw"]
 [ext_resource type="Texture2D" uid="uid://c31ui4u86ix5q" path="res://sprites/shotgun.png" id="19_mel8o"]
 [ext_resource type="Texture2D" uid="uid://cuptejifhwy8r" path="res://sprites/documents.png" id="20_8jowy"]
+[ext_resource type="AudioStream" uid="uid://3fixb67p31t2" path="res://sounds/sonar sound effect.mp3" id="21_a70dv"]
 [ext_resource type="PackedScene" uid="uid://bbo12xh5pynwv" path="res://tscn/npcs/npc.tscn" id="21_dyca1"]
 [ext_resource type="PackedScene" uid="uid://bsfgc62pnobl3" path="res://tscn/npcs/npc_2.tscn" id="22_bh0yf"]
 [ext_resource type="PackedScene" uid="uid://crl3hq8fk5ti6" path="res://tscn/npcs/npc_3.tscn" id="23_ahfgj"]
@@ -425,14 +429,15 @@ position = Vector2(924, 131)
 scale = Vector2(2, 2)
 
 [node name="Player" parent="Characters" unique_id=1275611609 node_paths=PackedStringArray("cortisol_ui", "cortisol_label", "beauty_ui", "water_hud", "water_amount_label", "shotgun_hud", "shotgun_ammo_label", "shotgun_reserve_label", "album_flash_ui", "album_hud", "album_status_label") instance=ExtResource("8_yjtkk")]
-position = Vector2(298, 42.5)
+position = Vector2(-646, 266.5)
 scale = Vector2(0.5, 0.5)
+dash_sound = ExtResource("7_oo6p6")
+dash_volume_db = -22.0
 cortisol_ui = NodePath("../../UI/TextureRect")
 cortisol_label = NodePath("../../UI/TextureRect/Label")
 beauty_ui = NodePath("../../UI/BeautyTextureRect")
 beauty_player_scenes = Array[PackedScene]([ExtResource("8_yjtkk"), ExtResource("7_1i5m7"), ExtResource("8_l5nai"), ExtResource("9_batcj")])
 water_stream_scene = ExtResource("9_lklae")
-water_hold_drain_interval = 0.2
 water_hud = NodePath("../../UI/WaterHud")
 water_amount_label = NodePath("../../UI/WaterHud/WaterAmountLabel")
 shotgun_blast_scene = ExtResource("10_ojkkm")
@@ -445,6 +450,8 @@ shotgun_reload_rotation = 0.0
 shotgun_reload_flip_h = false
 shotgun_shot_sound = ExtResource("12_nybke")
 shotgun_shot_volume_db = -10.0
+shotgun_reload_sound = ExtResource("15_l5nai")
+shotgun_empty_sound = ExtResource("17_a70dv")
 ringing_sound = ExtResource("13_pep2b")
 ringing_duration = 9.0
 ringing_start_db = -14.0
@@ -460,7 +467,11 @@ album_meme_sound = ExtResource("15_62wcb")
 album_meme_sound_volume_db = -4.0
 album_meme_sound_start_at = 0.795
 album_meme_sound_duration = 2.0
-album_cooldown_duration = 1.0
+album_timer_end_sound = ExtResource("21_a70dv")
+album_timer_end_sound_volume_db = -7.0
+album_timer_end_sound_start_at = 0.25
+album_timer_end_sound_end_at = 4.3
+album_cooldown_duration = 3.0
 album_hud = NodePath("../../UI/AlbumHud")
 album_status_label = NodePath("../../UI/AlbumHud/AlbumStatusLabel")
 hit_sound = ExtResource("16_xqoa2")

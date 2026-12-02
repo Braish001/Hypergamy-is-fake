@@ -17,8 +17,9 @@ scale = Vector2(0.9961719, 0.9961719)
 texture = ExtResource("2_ufif8")
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=1259726964]
-position = Vector2(6, 82)
-scale = Vector2(0.38046557, 0.38046563)
+position = Vector2(20.000002, 87.00001)
+rotation = -0.30543262
+scale = Vector2(0.36649796, 0.366498)
 texture = ExtResource("2_yk8p1")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=530161661]

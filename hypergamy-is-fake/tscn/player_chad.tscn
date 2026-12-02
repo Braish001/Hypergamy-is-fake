@@ -25,7 +25,7 @@ scale = Vector2(1, 0.859375)
 texture = ExtResource("6_m4rfk")
 
 [node name="Face" type="Sprite2D" parent="." unique_id=309881179]
-position = Vector2(4, 97)
+position = Vector2(5, 100.00001)
 scale = Vector2(0.92070466, 0.9207049)
 texture = ExtResource("7_788s5")
 

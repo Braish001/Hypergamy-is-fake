@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://dck8x7lqfrqh1"]
 
 [ext_resource type="Script" uid="uid://d1uowkepqubt0" path="res://gd/ammo_pickup.gd" id="1_hkks5"]
+[ext_resource type="AudioStream" uid="uid://d0xpmwvpdiqxo" path="res://sounds/Item Pick up (Counter Strike Source) - Sound Effect for editing.mp3" id="2_ftt1f"]
 [ext_resource type="Texture2D" uid="uid://ciwp8b5yqa1xm" path="res://sprites/ammobox.png" id="2_nxu3p"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_e6k2a"]
@@ -8,6 +9,9 @@ radius = 20.09975
 
 [node name="AmmoPickup" type="Area2D" unique_id=1432397265]
 script = ExtResource("1_hkks5")
+pickup_sound = ExtResource("2_ftt1f")
+pickup_volume_db = -8.0
+pickup_start_at = 0.27
 
 [node name="Sprite2D" type="Sprite2D" parent="." unique_id=404130259]
 position = Vector2(212.25, 202.75)
